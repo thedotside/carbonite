@@ -6,9 +6,9 @@ Cette page s'adresse aux personnes qui modifient Carbonite lui-même : outils, c
 
 | Outil | Pourquoi |
 | --- | --- |
-| SDK .NET 11 | Il compile les deux cibles, `net10.0` et `net11.0`. `global.json` épingle le SDK 11.0.100 et accepte une version 11.0 plus récente (`rollForward: latestFeature`), mais pas un SDK 10. |
+| SDK .NET 11 | Il compile les deux cibles, `net10.0` et `net11.0`. `global.json` donne la version minimale du SDK 11.0, tenue à jour par Renovate, et accepte une version 11.0 plus récente (`rollForward: latestFeature`), mais pas un SDK 10. |
 | Runtime .NET 10 | Il exécute les tests `net10.0`. |
-| CSharpier 1.3.0 | Le formateur, installé comme outil local par `dotnet tool restore`. |
+| CSharpier | Le formateur, dans la version de `.config/dotnet-tools.json`, installé comme outil local par `dotnet tool restore`. |
 | Bash, Git, Python 3.8 ou plus récent | Pour `eng/pack.sh` et `eng/package-smoke.sh`. Sous Windows, lancez-les dans Git Bash. |
 | Node.js (facultatif) | Pour vérifier les messages de commit sur votre poste. |
 
@@ -93,6 +93,7 @@ npx commitlint --from origin/main --to HEAD --verbose
 | `.claude-plugin/` | La marketplace et le plugin `carbonite@carbonite`, pour Claude Code et Copilot CLI. |
 | `docs/` | Cette documentation ; `docs/decisions/` contient les décisions de conception. |
 | `.github/workflows/`, `pipelines/build/` | La CI et la publication. |
+| `renovate.json`, `pipelines/renovate/` | Les mises à jour de dépendances proposées par Renovate. |
 
 ## Comment les tests sont organisés
 
@@ -134,11 +135,11 @@ eng/package-smoke.sh
 
 Le script utilise les paquets comme le ferait une équipe, dans des projets jetables créés hors du dépôt, avec un cache NuGet isolé : une ancienne copie en cache ne peut pas masquer un paquet périmé. Pour chaque framework cible :
 
-- **deux projets TUnit avec `TheDotSide.Carbonite.TUnit`**, l'un avec TUnit 1.40.0 (le plancher de l'adaptateur), l'autre avec la dernière version : chacun traverse tout le cycle de vie. Le premier passage crée les snapshots (avec un Guid remplacé). Un build déterministe, refait de zéro avec `CI=true` et `ContinuousIntegrationBuild=true`, les retrouve, et le script vérifie que l'assembly de test contient bien des chemins `/_/`. Un snapshot manquant échoue en CI et laisse un fichier reçu, puis une valeur modifiée échoue avec un diff ;
+- **deux projets TUnit avec `TheDotSide.Carbonite.TUnit`**, l'un avec TUnit 1.40.0 (le plancher de l'adaptateur), l'autre avec la dernière version, celle des tests du dépôt, que Renovate tient à jour : chacun traverse tout le cycle de vie. Le premier passage crée les snapshots (avec un Guid remplacé). Un build déterministe, refait de zéro avec `CI=true` et `ContinuousIntegrationBuild=true`, les retrouve, et le script vérifie que l'assembly de test contient bien des chemins `/_/`. Un snapshot manquant échoue en CI et laisse un fichier reçu, puis une valeur modifiée échoue avec un diff ;
 - **un projet avec le seul paquet cœur**, en mode générique : création du snapshot, puis build déterministe vérifié de la même façon ;
 - **un projet avec les exemples C# du skill** (`skills/carbonite`) et la dernière version de TUnit : chaque bloc ` ```csharp ` du skill devient un fichier du projet, les tests créent leurs snapshots, puis passent en mode CI.
 
-`CARBONITE_TUNIT_VERSIONS="1.87.0"` limite les versions de TUnit essayées.
+`CARBONITE_TUNIT_VERSIONS="1.40.0"` limite les versions de TUnit essayées, ici au seul plancher.
 
 Les journaux restent dans `artifacts/smoke-logs/`.
 
@@ -162,6 +163,22 @@ Le SDK .NET 11 reste nécessaire pour compiler le dépôt et fabriquer les paque
 - La racine du dépôt est la racine du plugin. N'y ajoutez aucun composant de plugin (`.mcp.json`, `hooks/`, `agents/`, `commands/`…) : il atteindrait chaque utilisateur du plugin.
 - Partout hors de `tests/`, une commande PowerShell qui définit `SNAPSHOT_UPDATE` le retire, même si les tests échouent : `$env:SNAPSHOT_UPDATE=1; try { dotnet test } finally { Remove-Item Env:SNAPSHOT_UPDATE }`. PowerShell garde la variable pour toute la session, et les agents copient ces commandes depuis le skill, le README et le guide.
 - Vérifiez avec `eng/check-agents.sh` (version, noms de fichiers, racine, forme PowerShell, étiquettes des blocs), `claude plugin validate --strict .` et `gh skill publish --dry-run .`. Le job `agents` de la CI lance les trois.
+
+## Mises à jour des dépendances : Renovate
+
+Le [workflow Renovate](../.github/workflows/renovate.yml) lance [Renovate](https://docs.renovatebot.com/) par l'action [pipelines/renovate/action.yml](../pipelines/renovate/action.yml), du lundi au vendredi à 05:47 UTC. Il se lance aussi depuis l'onglet Actions, quand sa configuration change sur `main`, et après chaque CI réussie d'une pull request de Renovate (branche `renovate/…`). Il exécute toujours le code de `main`.
+
+La politique est dans [renovate.json](../renovate.json) :
+
+- Renovate suit les paquets de `Directory.Packages.props` avec leurs fichiers `packages.lock.json`, le SDK de `global.json`, CSharpier, commitlint, les actions GitHub épinglées par SHA (y compris dans `pipelines/`), sa propre version et celle du validateur de Claude Code du job `agents`.
+- Il ne propose jamais `TUnit.Core` ni `TUnit.Assertions` : c'est le plancher de l'adaptateur, que l'on relève à la main, seulement pour une API nécessaire. Le paquet `TUnit` des tests suit chaque version, et l'essai des paquets avec lui : l'adaptateur est toujours essayé avec la dernière version de TUnit.
+- Le SDK de `global.json` reste dans la famille 11, et le SDK 10 que les pipelines installent pour les tests `net10.0` dans la famille 10. `global.json` donne la version minimale : quand Renovate la relève, installez ce SDK sur votre poste.
+- Le validateur de Claude Code sort presque chaque jour : Renovate ne le propose que le lundi.
+- Au plus trois pull requests ouvertes, et deux nouvelles par heure. Les versions majeures attendent une approbation dans l'issue « Dependency Dashboard ».
+
+Renovate fusionne lui-même ses pull requests quand leur branche est à jour et que tous les contrôles ont réussi, y compris le job `agents` (`automerge`, `platformAutomerge: false`, `ignoreTests: false`). Sans résultat de CI, ou avec un contrôle en attente ou en échec, il attend. Chaque passage fusionne au plus une pull request ; les autres sont rebasées et retestées avant le passage suivant. Le ruleset de `main` demande une approbation, que seuls les administrateurs du dépôt peuvent contourner, dans une pull request : le jeton doit donc appartenir à un administrateur pour que Renovate fusionne seul. Avec un autre jeton, ses pull requests attendent une approbation, comme les autres.
+
+Le secret Actions `RENOVATE_TOKEN` (Settings → Secrets and variables → Actions) contient un jeton GitHub à granularité fine, limité au dépôt `thedotside/carbonite` : lecture et écriture sur Contents, Pull requests, Issues, Commit statuses et Workflows, lecture de Metadata et des alertes Dependabot, aucun droit d'organisation. Un jeton dédié permet aux pull requests de Renovate de déclencher la CI, ce que le `GITHUB_TOKEN` d'un workflow ne fait pas. Sans ce secret, le workflow échoue avec un message qui le dit. Donnez au jeton une validité d'un an et renouvelez le secret avant son expiration, sans jamais écrire sa valeur dans le dépôt ni dans un journal.
 
 ## CI, publication et décisions
 

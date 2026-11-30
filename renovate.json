@@ -1,0 +1,60 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":semanticCommits", "helpers:pinGitHubActionDigests"],
+  "timezone": "Europe/Paris",
+  "enabledManagers": ["nuget", "github-actions", "npm", "custom.regex"],
+  "ignorePaths": ["**/bin/**", "**/obj/**", "artifacts/**"],
+  "automerge": true,
+  "automergeType": "pr",
+  "platformAutomerge": false,
+  "ignoreTests": false,
+  "prConcurrentLimit": 3,
+  "prHourlyLimit": 2,
+  "packageRules": [
+    {
+      "description": "TUnit.Core and TUnit.Assertions are the floor of the published TUnit adapter: raise it by hand, only for a needed API (Directory.Packages.props). The tests follow TUnit itself.",
+      "matchPackageNames": ["TUnit.Core", "TUnit.Assertions"],
+      "enabled": false
+    },
+    {
+      "description": "global.json keeps the SDK 11 family.",
+      "matchDepTypes": ["dotnet-sdk"],
+      "allowedVersions": "/^11\\./"
+    },
+    {
+      "description": "The pipelines also install SDK 10 for the net10.0 tests and package consumers: keep that family.",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["dotnet-sdk"],
+      "allowedVersions": "/^10\\./"
+    },
+    {
+      "matchPackageNames": ["/^@commitlint\\//"],
+      "groupName": "commitlint"
+    },
+    {
+      "description": "The Claude Code CLI only validates the plugin manifests in CI, and ships almost every day: propose it on Mondays only.",
+      "matchPackageNames": ["@anthropic-ai/claude-code"],
+      "schedule": ["* * * * 1"]
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^pipelines\\/renovate\\/action\\.yml$/"],
+      "matchStrings": ["--package=renovate@(?<currentValue>[0-9.]+)"],
+      "depNameTemplate": "renovate",
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/ci\\.yml$/"],
+      "matchStrings": ["@anthropic-ai/claude-code@(?<currentValue>[0-9.]+)"],
+      "depNameTemplate": "@anthropic-ai/claude-code",
+      "datasourceTemplate": "npm"
+    }
+  ]
+}
