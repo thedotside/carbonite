@@ -1,0 +1,31 @@
+name: Renovate
+description: Propose dependency updates for this repository using the Renovate CLI.
+inputs:
+  token:
+    description: GitHub token with access to this repository and permission to create dependency update PRs.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '26'
+    # Renovate restores the projects to update their packages.lock.json files: it needs the SDK.
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+    - name: Run Renovate
+      shell: bash
+      env:
+        RENOVATE_TOKEN: ${{ inputs.token }}
+        RENOVATE_PLATFORM: github
+        RENOVATE_REPOSITORIES: ${{ github.repository }}
+        RENOVATE_ONBOARDING: 'false'
+        RENOVATE_REQUIRE_CONFIG: required
+        RENOVATE_BINARY_SOURCE: global
+      run: |
+        if [ -z "$RENOVATE_TOKEN" ]; then
+          echo '::error::Add the RENOVATE_TOKEN repository secret before running Renovate (docs/developpement.md).'
+          exit 1
+        fi
+        npx --yes --package=renovate@44.260.3 -- renovate

@@ -6,11 +6,12 @@
     <!--
       Floor of the published TUnit adapter, not the version the tests run with. TUnit's own
       dependencies are minimums: a higher floor would lift a consumer's TUnit.Core above their
-      TUnit.Engine. Raise it only when the adapter needs a newer TUnit API.
+      TUnit.Engine. Raise it only when the adapter needs a newer TUnit API: Renovate never
+      proposes it (renovate.json).
     -->
     <PackageVersion Include="TUnit.Core" Version="1.40.0" />
     <PackageVersion Include="TUnit.Assertions" Version="1.40.0" />
-    <!-- The repository's own tests run the latest TUnit. -->
+    <!-- The repository's own tests run the latest TUnit, kept current by Renovate. -->
     <PackageVersion Include="TUnit" Version="1.87.0" />
   </ItemGroup>
   <ItemGroup>
