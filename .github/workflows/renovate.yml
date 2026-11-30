@@ -1,0 +1,40 @@
+name: Renovate
+on:
+  schedule:
+    - cron: '47 5 * * 1-5'
+  workflow_dispatch:
+  # Resumes after the CI of a Renovate pull request, so that it merges without waiting a day.
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: ['renovate/**']
+  push:
+    branches: [main]
+    paths:
+      - renovate.json
+      - pipelines/renovate/**
+      - .github/workflows/renovate.yml
+permissions:
+  contents: read
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+jobs:
+  renovate:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      # GitHub requires the trigger here; the Renovate run lives in /pipelines.
+      - name: Update dependencies
+        uses: ./pipelines/renovate
+        with:
+          token: ${{ secrets.RENOVATE_TOKEN }}
