@@ -194,7 +194,7 @@ l'adaptateur est référencé, il l'utilise ; sinon il passe en mode générique
 | --- | --- | --- |
 | Fichier du test | `TestDetails.TestFilePath` | `[CallerFilePath]` |
 | Nom du test | `TestDetails.MethodName` | `[CallerMemberName]` |
-| Cas paramétré | Suffixe tiré des arguments de méthode et des arguments simples de classe, écrits par le sérialiseur du snapshot : culture invariante et mêmes marqueurs `Guid_1`, `DateTime_1` (amendé : `ToString()` dépendait de la culture) | Nom explicite à fournir |
+| Cas paramétré | Suffixe tiré des arguments de méthode et des arguments simples de classe, écrits par le sérialiseur du snapshot : culture invariante et mêmes marqueurs `Guid_1`, `DateTime_1` (amendé : `ToString()` dépendait de la culture). `IgnoreParameters` en laisse de côté (voir [0003](0003-parametres-ignores.md)) | Nom explicite à fournir |
 | Plusieurs snapshots | Compteur par test et par tentative (`.2`, `.3`…) | Nom explicite à fournir |
 
 Dans les deux modes, un registre de l'exécution détecte deux valeurs différentes écrites dans le

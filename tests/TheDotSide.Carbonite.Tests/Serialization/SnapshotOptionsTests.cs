@@ -208,6 +208,21 @@ public class SnapshotOptionsTests
         await Assert.That(exception.Message).Contains("([a");
     }
 
+    [Test]
+    public async Task IgnoreParameters_checks_every_name_before_it_ignores_one()
+    {
+        var options = new SnapshotOptions();
+
+        Assert.Throws<ArgumentNullException>(() => options.IgnoreParameters(null!));
+        Assert.Throws<ArgumentNullException>(() => options.IgnoreParameters("id", null!));
+        Assert.Throws<ArgumentException>(() => options.IgnoreParameters("id", ""));
+
+        await Assert.That(options.IgnoresParameter("id")).IsFalse();
+        await Assert.That(options.IgnoreParameters("id")).IsSameReferenceAs(options);
+        await Assert.That(options.IgnoresParameter("id")).IsTrue();
+        await Assert.That(options.IgnoresParameter(null)).IsFalse();
+    }
+
     public class Invoice
     {
         public int Number { get; set; }

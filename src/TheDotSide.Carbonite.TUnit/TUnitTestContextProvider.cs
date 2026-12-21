@@ -35,7 +35,10 @@ internal sealed class TUnitTestContextProvider : ITestContextProvider
             details.TestFilePath ?? "",
             details.MethodName,
             details.TestClassArguments ?? [],
-            details.TestMethodArguments ?? [],
+            MethodArguments.Pair(
+                details.TestMethodArguments ?? [],
+                details.MethodMetadata.Parameters
+            ),
             details.ClassType.Assembly,
             details.ClassType.Name + "." + context.Metadata.DisplayName,
             key => occurrences.AddOrUpdate(key, 1, (_, count) => count + 1)

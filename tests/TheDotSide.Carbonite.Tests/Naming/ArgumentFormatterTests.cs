@@ -1,5 +1,7 @@
 using System.Globalization;
+using TheDotSide.Carbonite.Extensibility;
 using TheDotSide.Carbonite.Naming;
+using TUnit.Assertions.Enums;
 
 namespace TheDotSide.Carbonite.Tests.Naming;
 
@@ -13,7 +15,12 @@ public class ArgumentFormatterTests
     private static string? Format(
         IReadOnlyList<object?> classArguments,
         IReadOnlyList<object?> methodArguments
-    ) => ArgumentFormatter.FormatCase(classArguments, methodArguments, new SnapshotOptions());
+    ) =>
+        ArgumentFormatter.FormatCase(
+            classArguments,
+            [.. methodArguments.Select(value => new TestArgument(value))],
+            new SnapshotOptions()
+        );
 
     [Test]
     public async Task Returns_null_without_arguments()
@@ -50,7 +57,7 @@ public class ArgumentFormatterTests
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         var invariant = ArgumentFormatter.FormatCase(
             [],
-            [price],
+            [new TestArgument(price)],
             new SnapshotOptions().DontScrubDates()
         );
 
@@ -62,7 +69,7 @@ public class ArgumentFormatterTests
                 .That(
                     ArgumentFormatter.FormatCase(
                         [],
-                        [price],
+                        [new TestArgument(price)],
                         new SnapshotOptions().DontScrubDates()
                     )
                 )
@@ -97,6 +104,107 @@ public class ArgumentFormatterTests
             .IsEqualTo("fr-FR_2");
         await Assert.That(Format([new Fixture()], [])).IsNull();
     }
+
+    [Test]
+    public async Task Leaves_out_the_parameters_ignored_by_name()
+    {
+        TestArgument[] arguments = [new("FR", "country"), new(3, "attempts"), new(true, "cached")];
+
+        await Assert
+            .That(FormatCase(arguments, options => options.IgnoreParameters("attempts")))
+            .IsEqualTo("FR_true");
+        await Assert
+            .That(FormatCase(arguments, options => options.IgnoreParameters("cached", "attempts")))
+            .IsEqualTo("FR");
+        await Assert
+            .That(
+                FormatCase(
+                    arguments,
+                    options => options.IgnoreParameters("cached").IgnoreParameters("country")
+                )
+            )
+            .IsEqualTo("3");
+    }
+
+    [Test]
+    public async Task Leaves_out_every_parameter_without_a_name()
+    {
+        TestArgument[] arguments = [new("FR", "country"), new(3)];
+
+        await Assert.That(FormatCase(arguments, options => options.IgnoreParameters())).IsNull();
+        // Class arguments are not parameters of the test method: they still name the case.
+        await Assert
+            .That(
+                ArgumentFormatter.FormatCase(
+                    ["fr-FR"],
+                    arguments,
+                    new SnapshotOptions().IgnoreParameters()
+                )
+            )
+            .IsEqualTo("fr-FR");
+    }
+
+    [Test]
+    public async Task Skips_an_ignored_name_that_matches_no_parameter()
+    {
+        TestArgument[] arguments = [new("FR", "country"), new(3, "attempts"), new(4)];
+
+        await Assert
+            .That(FormatCase(arguments, options => options.IgnoreParameters("Attempts", "missing")))
+            .IsEqualTo("FR_3_4");
+    }
+
+    [Test]
+    public async Task Leaves_out_the_parameters_marked_by_the_attribute()
+    {
+        TestArgument[] arguments = [new("FR", "country"), new(3, "attempts", IsIgnored: true)];
+
+        await Assert.That(FormatCase(arguments, options => options)).IsEqualTo("FR");
+        await Assert
+            .That(FormatCase(arguments, options => options.IgnoreParameters("country")))
+            .IsNull();
+    }
+
+    [Test]
+    public async Task Numbers_placeholders_without_the_ignored_parameters()
+    {
+        TestArgument[] arguments = [new(Guid.NewGuid(), "id"), new(Guid.NewGuid(), "order")];
+
+        await Assert
+            .That(FormatCase(arguments, options => options.IgnoreParameters("id")))
+            .IsEqualTo("Guid_1");
+    }
+
+    [Test]
+    public async Task Lists_the_ignored_parameters_that_would_have_named_the_case()
+    {
+        TestArgument[] arguments =
+        [
+            new("FR", "country"),
+            new(3, "attempts", IsIgnored: true),
+            new(1, "values"),
+            new(2, "values"),
+            new(CancellationToken.None, "token"),
+            new(5),
+        ];
+
+        await Assert
+            .That(
+                ArgumentFormatter.IgnoredParameters(
+                    arguments,
+                    new SnapshotOptions().IgnoreParameters()
+                )
+            )
+            .IsEquivalentTo(["country", "attempts", "values"], CollectionOrdering.Matching);
+        await Assert
+            .That(ArgumentFormatter.IgnoredParameters(arguments, new SnapshotOptions()))
+            .IsEquivalentTo(["attempts"]);
+    }
+
+    private static string? FormatCase(
+        IReadOnlyList<TestArgument> arguments,
+        Func<SnapshotOptions, SnapshotOptions> configure
+    ) => ArgumentFormatter.FormatCase([], arguments, configure(new SnapshotOptions()));
 
     public sealed record Point(int X, int Y);
 

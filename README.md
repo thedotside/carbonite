@@ -166,6 +166,7 @@ await Assert.That(LoadInvoiceAsync()).MatchesSnapshot(); // TUnit awaits the tas
 A mismatch is an ordinary TUnit assertion failure, so `Assert.Multiple()` collects it.
 
 - **Parameterized tests** get one snapshot per case, named after their arguments: `[Arguments(1, 2)]` gives `ParameterizedTests.Each_case_gets_its_own_snapshot_1_2.verified.json`. Method arguments, data sources and simple class arguments count; shared fixtures do not.
+- **An argument that does not change the value** can stay out of the name: put `[IgnoreParameters]` on the parameter, or pass `options => options.IgnoreParameters("attempts")`. The cases then share one snapshot, and a case that gives another value fails with `Snapshot conflict`. Since 0.2.0.
 - **Several snapshots in one test** are numbered (`….verified.json`, `….2.verified.json`) or named: `Snapshot.Match(cart, "after-payment")`.
 - **`[Retry]` and `[Repeat]`** check the same files on every attempt, and helper methods keep the name of the test.
 
@@ -184,6 +185,8 @@ public void Total_follows_the_quantity(int quantity)
 ```
 
 If you forget, the second case fails with `Snapshot conflict`, which shows both values, whatever the order in which the cases ran.
+
+`IgnoreParameters` and `[IgnoreParameters]` need the TUnit adapter. Here they change nothing: the arguments of a test never name its snapshots.
 
 ## Dynamic values
 

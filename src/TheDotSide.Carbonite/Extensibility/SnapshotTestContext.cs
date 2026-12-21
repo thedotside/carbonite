@@ -17,7 +17,7 @@ internal sealed record SnapshotTestContext(
     string SourceFilePath,
     string TestName,
     IReadOnlyList<object?> ClassArguments,
-    IReadOnlyList<object?> MethodArguments,
+    IReadOnlyList<TestArgument> MethodArguments,
     Assembly? TestAssembly,
     string Description,
     Func<string, int>? NextOccurrence

@@ -64,10 +64,13 @@ This snapshot was already checked earlier in this run with a different value (th
 - `Snapshot.Match` dans une boucle, sans nom ;
 - une méthode utilitaire partagée, en mode générique ;
 - avec TUnit, deux cas dont les arguments donnent le même nom : `"a b"` et `"a_b"`, ou deux arguments qui ne diffèrent que par un `Guid` ou une date, remplacés par `Guid_1` ou `DateTime_1` dans le nom comme dans le snapshot ;
+- avec TUnit, des cas qui partagent un fichier parce que vous laissez un argument hors du nom, alors que cet argument change la valeur. Le message le cite : `IgnoreParameters leaves these arguments out of the name of this snapshot: attempts.` ;
 - une valeur qui n'est pas déterministe, par exemple dans un test `[Repeat]` ;
 - deux noms qui ne diffèrent que par la casse (`Snapshot name conflict`) : Windows et macOS n'y voient qu'un seul fichier.
 
-**Correction.** Donnez un nom à chaque valeur : `Snapshot.Match(valeur, $"cas-{id}")`. Voir [Autres frameworks](autres-frameworks.md#tests-paramétrés--un-nom-par-cas) et [TUnit](tunit.md#comment-un-argument-devient-un-nom). Si la valeur change toute seule, voyez [Valeurs instables](#valeurs-instables).
+**Correction.** Si le message cite `IgnoreParameters`, lisez le diff : soit l'écart est un bogue de votre code, soit l'argument compte, et il faut cesser de l'ignorer (voir [Laisser un argument hors du nom](tunit.md#laisser-un-argument-hors-du-nom)).
+
+Sinon, donnez un nom à chaque valeur : `Snapshot.Match(valeur, $"cas-{id}")`. Voir [Autres frameworks](autres-frameworks.md#tests-paramétrés--un-nom-par-cas) et [TUnit](tunit.md#comment-un-argument-devient-un-nom). Si la valeur change toute seule, voyez [Valeurs instables](#valeurs-instables).
 
 ### Carbonite cannot find the test source file
 

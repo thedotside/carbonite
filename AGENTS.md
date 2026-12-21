@@ -8,7 +8,7 @@ Carbonite is a snapshot testing library for beginners: one line, explicit errors
 - `tests/TheDotSide.Carbonite.TUnit.Tests`: real TUnit features (arguments, data sources, class arguments, fixtures, retries, repeats, `Assert.Multiple`).
 - `samples/Sample.Facturation.Tests`: the example quoted by the French documentation in `docs/`.
 - `skills/carbonite`: the Agent Skills skill that teaches coding agents to use Carbonite in their projects. `.claude-plugin/` publishes it as the plugin `carbonite@carbonite` for Claude Code and Copilot CLI.
-- `docs/decisions/`: the design records (`0001-conception.md`, `0002-agents-de-code.md`). Update them when a decision changes.
+- `docs/decisions/`: the design records (`0001-conception.md`, `0002-agents-de-code.md`, `0003-parametres-ignores.md`). Update them when a decision changes.
 
 Target .NET 10 and .NET 11. Build with the SDK of `global.json` and install the .NET 10 runtime too to run both test frameworks: `dotnet build`, `dotnet test`. Run the tests with `CI=true` before pushing: CI runs in strict mode with `ContinuousIntegrationBuild=true` (source paths become `/_/…`). Snapshot files are committed: review every created or changed `*.verified.*` file; never commit `*.received.*`. Test code that formats text itself must use the invariant culture.
 

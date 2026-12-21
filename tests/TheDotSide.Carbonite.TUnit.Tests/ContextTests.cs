@@ -33,7 +33,9 @@ public class ContextTests
     {
         var context = Current();
 
-        await Assert.That(context.MethodArguments).IsEquivalentTo(new object?[] { culture, count });
+        await Assert
+            .That(context.MethodArguments.Select(argument => argument.Value))
+            .IsEquivalentTo(new object?[] { culture, count });
         await Assert
             .That(
                 ArgumentFormatter.FormatCase(
