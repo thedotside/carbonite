@@ -2,6 +2,8 @@
 
 ## 0.2.0 - Unreleased
 
+- Deterministic builds never take another file with the same name for the test file: a linked test (`<Compile Include="../Shared/BarTests.cs" />`) was checked against the snapshots of a `BarTests.cs` in the project directory. The search starts at the root of the repository.
+
 ## 0.1.0 - 2026-11-27
 
 - First version of `TheDotSide.Carbonite` for .NET 10 and .NET 11: `Snapshot.Match(value)` compares any value with a snapshot file stored in `__snapshots__` next to the test.

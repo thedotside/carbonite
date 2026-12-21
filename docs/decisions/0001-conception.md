@@ -213,8 +213,13 @@ du consommateur, car les dépendances de TUnit sont des minimums.
 Avec `ContinuousIntegrationBuild=true`, le compilateur remplace les chemins source par `/_/…`. Le
 paquet cœur ajoute donc, par `buildTransitive`, l'attribut
 `AssemblyMetadata("TheDotSide.Carbonite.ProjectDirectory", "$(MSBuildProjectDirectory)")` au projet
-de test. À l'exécution, un chemin introuvable est recherché sous les dossiers parents du projet. En
-cas d'échec, l'erreur explique la cause et la correction.
+de test. À l'exécution, un chemin introuvable est recherché sous le dossier du projet et ses parents.
+Ce qui suit `/_/` est le chemin exact dans le dépôt, donc le parent le plus proche qui contient `.git`
+passe en premier, et rien de plus court n'est essayé : un autre fichier du même nom a ses propres
+snapshots. Seule une racine personnalisée (`PathMap`), de profondeur
+inconnue, permet des fins de chemin plus courtes, de la plus longue à la plus courte, et le nom de
+fichier seul n'est cherché que dans le dossier du projet. En cas d'échec, l'erreur explique la cause
+et la correction.
 
 ### Paquets et dépôt
 

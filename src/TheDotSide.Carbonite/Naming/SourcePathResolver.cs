@@ -13,21 +13,21 @@ internal sealed class SourcePathResolver
 
     private static readonly char[] Separators = ['/', '\\'];
 
-    private readonly Func<string, bool> _fileExists;
+    private readonly Func<string, bool> _pathExists;
     private readonly Func<IEnumerable<string>> _projectDirectories;
     private readonly ConcurrentDictionary<string, string> _resolved = new(StringComparer.Ordinal);
 
     internal SourcePathResolver(
-        Func<string, bool> fileExists,
+        Func<string, bool> pathExists,
         Func<IEnumerable<string>> projectDirectories
     )
     {
-        _fileExists = fileExists;
+        _pathExists = pathExists;
         _projectDirectories = projectDirectories;
     }
 
     internal static SourcePathResolver Default { get; } =
-        new(File.Exists, LoadedProjectDirectories);
+        new(Path.Exists, LoadedProjectDirectories);
 
     internal string Resolve(string sourceFilePath, Assembly? testAssembly)
     {
@@ -38,7 +38,7 @@ internal sealed class SourcePathResolver
             );
         }
 
-        if (_fileExists(sourceFilePath))
+        if (_pathExists(sourceFilePath))
         {
             return sourceFilePath;
         }
@@ -77,37 +77,77 @@ internal sealed class SourcePathResolver
             .Where(assembly => !assembly.IsDynamic)
             .SelectMany(ProjectDirectoriesOf);
 
-    // Tries the longest tail of the mapped path first, in each project directory and its parents.
     private string Search(string sourceFilePath, Assembly? testAssembly)
     {
         var segments = sourceFilePath.Split(Separators, StringSplitOptions.RemoveEmptyEntries);
         var projects = (testAssembly is null ? [] : ProjectDirectoriesOf(testAssembly))
             .Concat(_projectDirectories())
-            .Distinct(StringComparer.Ordinal);
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var parents = projects.SelectMany(SelfAndParents);
+        var file =
+            segments is [var root, _, ..] && IsSourceRoot(root)
+                ? FindUnderSourceRoot(parents, segments[1..])
+                : FindUnderCustomRoot(projects, parents, segments);
 
-        foreach (var project in projects)
+        return file
+            ?? throw new SnapshotException(
+                $"Carbonite cannot find the test source file '{sourceFilePath}', which tells it where the __snapshots__ folder is.\n"
+                    + "This happens when the tests were compiled with deterministic paths (ContinuousIntegrationBuild=true) and Carbonite does not know the project directory, or when compiled tests run on a machine without their sources.\n"
+                    + "Run the tests from the source checkout, and make sure the test project references TheDotSide.Carbonite (directly or through TheDotSide.Carbonite.TUnit) so that its build records the project directory."
+            );
+    }
+
+    // What follows /_/ is the exact path in the repository of the project: the nearest folder with
+    // .git comes first (the sort is stable). Nothing shorter is the test file, only another file
+    // with the same name and other snapshots.
+    private string? FindUnderSourceRoot(IEnumerable<string> parents, string[] path) =>
+        Find(
+            parents.OrderByDescending(directory => _pathExists(Path.Combine(directory, ".git"))),
+            path
+        );
+
+    // The root comes from a PathMap of the project and can have any depth: the longest end of the
+    // path wins, because a shorter one can belong to another file with the same name.
+    private string? FindUnderCustomRoot(
+        IReadOnlyCollection<string> projects,
+        IEnumerable<string> parents,
+        string[] segments
+    )
+    {
+        for (var length = segments.Length; length > 0; length--)
         {
-            for (
-                var directory = project;
-                !string.IsNullOrEmpty(directory);
-                directory = Path.GetDirectoryName(directory)
-            )
+            // A bare file name is too little to pick a file outside the project, unless it was
+            // directly under the root.
+            var isTooLittle = length == 1 && segments.Length != 2;
+            if (Find(isTooLittle ? projects : parents, segments[^length..]) is { } file)
             {
-                for (var take = segments.Length; take >= 1; take--)
-                {
-                    var candidate = Path.Combine([directory, .. segments[^take..]]);
-                    if (_fileExists(candidate))
-                    {
-                        return candidate;
-                    }
-                }
+                return file;
             }
         }
 
-        throw new SnapshotException(
-            $"Carbonite cannot find the test source file '{sourceFilePath}', which tells it where the __snapshots__ folder is.\n"
-                + "This happens when the tests were compiled with deterministic paths (ContinuousIntegrationBuild=true) and Carbonite does not know the project directory, or when compiled tests run on a machine without their sources.\n"
-                + "Run the tests from the source checkout, and make sure the test project references TheDotSide.Carbonite (directly or through TheDotSide.Carbonite.TUnit) so that its build records the project directory."
-        );
+        return null;
+    }
+
+    private string? Find(IEnumerable<string> directories, string[] path) =>
+        directories
+            .Select(directory => Path.Combine([directory, .. path]))
+            .FirstOrDefault(_pathExists);
+
+    // The .NET SDK maps the repository (and its submodules) to /_/, and any other source root, such
+    // as the folder of the NuGet packages, to /_1/, /_2/…
+    private static bool IsSourceRoot(string segment) =>
+        segment is ['_', .. var number] && number.All(char.IsAsciiDigit);
+
+    private static IEnumerable<string> SelfAndParents(string directory)
+    {
+        for (
+            var current = directory;
+            !string.IsNullOrEmpty(current);
+            current = Path.GetDirectoryName(current)
+        )
+        {
+            yield return current;
+        }
     }
 }
