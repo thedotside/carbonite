@@ -6,7 +6,8 @@
 #   1. first run on a developer machine creates the snapshots;
 #   2. a deterministic build (ContinuousIntegrationBuild=true, paths rewritten to /_/) matches them;
 #   3. on CI, a missing snapshot fails;
-#   4. a changed value fails with a diff and a received file.
+#   4. a changed value fails with a diff and a received file;
+#   5. cases that share a snapshot through IgnoreParameters fail when they differ.
 # A last project compiles and runs the C# examples of the agent skill (skills/carbonite).
 #
 # Usage: eng/package-smoke.sh [version]   (run eng/pack.sh first)
@@ -136,21 +137,38 @@ public class SmokeTests
 
     [Test]
     public async Task Assertion() => await Assert.That(new[] { 1, 2 }).MatchesSnapshot();
+
+    [Test]
+    [Arguments("FR", 3)]
+    [Arguments("FR", 5)]
+    public async Task Shared(string country, [IgnoreParameters] int attempts) =>
+        await Assert.That(new { country, Known = attempts > 0 }).MatchesSnapshot();
+
+    // TUnit 1.40.0 unpacks the tuple into two arguments, later versions give one.
+    [Test]
+    [Timeout(30_000)]
+    [MethodDataSource(nameof(Prices))]
+    public void Tuple((decimal Amount, string Currency) price, CancellationToken token) =>
+        Snapshot.Match(price.Currency, options => options.IgnoreParameters(nameof(price)));
+
+    public static IEnumerable<(decimal, string)> Prices() => [(9.99m, "EUR"), (12m, "EUR")];
 }
 EOF
   git -C "$project" add -A && git -C "$project" -c user.name=smoke -c user.email=smoke@example.invalid commit -q -m smoke
   snapshots="$project/__snapshots__"
 
   run "$project" "$name-create" pass
-  for snapshot in Object Case_1 Case_2 Assertion; do
-    expect_file "$snapshots/SmokeTests.$snapshot.verified.json"
+  for snapshot in Object.verified.json Case_1.verified.json Case_2.verified.json \
+    Assertion.verified.json Shared_FR.verified.json Tuple.verified.txt; do
+    expect_file "$snapshots/SmokeTests.$snapshot"
   done
+  [[ "$(find "$snapshots" -type f | wc -l)" -eq 6 ]] || fail "$name-create: unexpected files in $(ls "$snapshots")"
   grep -q '"Id": "Guid_1"' "$snapshots/SmokeTests.Object.verified.json" || fail "the Guid was not scrubbed"
 
   # A fresh build in CI conditions: an incremental build would keep the previous source paths.
   rm -rf "$project/bin" "$project/obj"
   run "$project" "$name-deterministic" pass CI=true -- -p:ContinuousIntegrationBuild=true
-  expect_output "$name-deterministic" "réussie : 4\|succeeded: 4\|Passed: 4\|passed: 4"
+  expect_output "$name-deterministic" "réussie : 8\|succeeded: 8\|Passed: 8\|passed: 8"
   expect_mapped_paths "$project" "$framework"
 
   rm "$snapshots/SmokeTests.Case_2.verified.json"
@@ -164,6 +182,11 @@ EOF
   expect_output "$name-mismatch" 'Snapshot mismatch: SmokeTests.Object'
   expect_output "$name-mismatch" '+  "Total": 2.5,'
   expect_file "$snapshots/SmokeTests.Object.received.json"
+
+  perl -pi -e 's/Known = attempts > 0/attempts/' "$project/SmokeTests.cs"
+  run "$project" "$name-conflict" fail
+  expect_output "$name-conflict" 'Snapshot conflict: SmokeTests.Shared_FR'
+  expect_output "$name-conflict" 'out of the name of this snapshot: attempts'
 done
 
   echo "== $framework, TheDotSide.Carbonite (generic mode)"
@@ -178,11 +201,18 @@ public class GenericTests
 {
     [Test]
     public void Object() => Snapshot.Match(new { Mode = "generic" });
+
+    // Without an adapter, the arguments never name the snapshot: there is nothing to ignore.
+    [Test]
+    [Arguments("generic", 3)]
+    public void Ignored(string mode, [IgnoreParameters] int attempts) =>
+        Snapshot.Match(new { mode, attempts }, options => options.IgnoreParameters("mode"));
 }
 EOF
   git -C "$project" add -A && git -C "$project" -c user.name=smoke -c user.email=smoke@example.invalid commit -q -m smoke
   run "$project" "$framework-core-create" pass
   expect_file "$project/__snapshots__/GenericTests.Object.verified.json"
+  expect_file "$project/__snapshots__/GenericTests.Ignored.verified.json"
   rm -rf "$project/bin" "$project/obj"
   run "$project" "$framework-core-deterministic" pass CI=true -- -p:ContinuousIntegrationBuild=true
   expect_mapped_paths "$project" "$framework"

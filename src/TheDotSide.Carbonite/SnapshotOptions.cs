@@ -4,7 +4,10 @@ using TheDotSide.Carbonite.Serialization;
 
 namespace TheDotSide.Carbonite;
 
-/// <summary>What a snapshot hides or replaces. Every method returns the same instance, for chaining.</summary>
+/// <summary>
+/// What a snapshot hides, replaces or leaves out of its name. Every method returns the same
+/// instance, for chaining.
+/// </summary>
 public sealed class SnapshotOptions
 {
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(2);
@@ -12,14 +15,26 @@ public sealed class SnapshotOptions
     private readonly List<MemberRule> _ignored;
     private readonly List<MemberRule> _scrubbed;
     private readonly List<TextScrubber> _textScrubbers;
+    private readonly HashSet<string> _ignoredParameters;
+    private bool _ignoreEveryParameter;
 
     internal SnapshotOptions()
-        : this([], [], [], scrubGuids: true, scrubDates: true) { }
+        : this(
+            [],
+            [],
+            [],
+            new HashSet<string>(StringComparer.Ordinal),
+            ignoreEveryParameter: false,
+            scrubGuids: true,
+            scrubDates: true
+        ) { }
 
     private SnapshotOptions(
         List<MemberRule> ignored,
         List<MemberRule> scrubbed,
         List<TextScrubber> textScrubbers,
+        HashSet<string> ignoredParameters,
+        bool ignoreEveryParameter,
         bool scrubGuids,
         bool scrubDates
     )
@@ -27,6 +42,8 @@ public sealed class SnapshotOptions
         _ignored = ignored;
         _scrubbed = scrubbed;
         _textScrubbers = textScrubbers;
+        _ignoredParameters = ignoredParameters;
+        _ignoreEveryParameter = ignoreEveryParameter;
         ScrubGuids = scrubGuids;
         ScrubDates = scrubDates;
     }
@@ -112,6 +129,35 @@ public sealed class SnapshotOptions
         return this;
     }
 
+    /// <summary>
+    /// Leaves arguments of a parameterized test out of the snapshot name: the cases that differ only
+    /// by these arguments share one snapshot, and must give the same value.
+    /// </summary>
+    /// <remarks>
+    /// Needs an adapter such as TheDotSide.Carbonite.TUnit: with the core package alone, the
+    /// arguments of a test never name its snapshots, so there is nothing to leave out.
+    /// </remarks>
+    /// <param name="parameterNames">
+    /// The exact, case-sensitive names of parameters of the test method; none of them means every
+    /// parameter. A name that the test does not have is skipped, so that a default can apply to
+    /// every test.
+    /// </param>
+    public SnapshotOptions IgnoreParameters(params string[] parameterNames)
+    {
+        ArgumentNullException.ThrowIfNull(parameterNames);
+        foreach (var name in parameterNames)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(name, nameof(parameterNames));
+        }
+
+        _ignoreEveryParameter |= parameterNames.Length == 0;
+        _ignoredParameters.UnionWith(parameterNames);
+        return this;
+    }
+
+    internal bool IgnoresParameter(string? name) =>
+        _ignoreEveryParameter || (name is not null && _ignoredParameters.Contains(name));
+
     internal MemberTreatment GetTreatment(Type? ownerType, string name)
     {
         if (_ignored.Exists(rule => rule.Matches(ownerType, name)))
@@ -135,7 +181,15 @@ public sealed class SnapshotOptions
     }
 
     internal SnapshotOptions Clone() =>
-        new([.. _ignored], [.. _scrubbed], [.. _textScrubbers], ScrubGuids, ScrubDates);
+        new(
+            [.. _ignored],
+            [.. _scrubbed],
+            [.. _textScrubbers],
+            new HashSet<string>(_ignoredParameters, StringComparer.Ordinal),
+            _ignoreEveryParameter,
+            ScrubGuids,
+            ScrubDates
+        );
 
     private static string ValidateName(string name)
     {

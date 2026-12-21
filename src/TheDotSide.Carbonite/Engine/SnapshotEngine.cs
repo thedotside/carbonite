@@ -71,13 +71,12 @@ internal sealed class SnapshotEngine
         var testName = context?.TestName ?? callerMemberName;
         var source = _resolver.Resolve(sourceFile, context?.TestAssembly);
         // Case names follow the options of the snapshot: invariant, with the same placeholders.
-        var caseName = context is null
-            ? null
-            : ArgumentFormatter.FormatCase(
-                context.ClassArguments,
-                context.MethodArguments,
-                options
-            );
+        var arguments = context?.MethodArguments ?? [];
+        var caseName = ArgumentFormatter.FormatCase(
+            context?.ClassArguments ?? [],
+            arguments,
+            options
+        );
         var firstStem = SnapshotNamer.GetStemPath(source, testName, caseName, name, 1);
         var occurrence = context?.NextOccurrence?.Invoke(firstStem) ?? 1;
         var stem =
@@ -87,33 +86,37 @@ internal sealed class SnapshotEngine
 
         var files = SnapshotFiles.For(stem, snapshot.Format);
         var title = Path.GetFileName(stem);
-        var owner = context?.Description ?? title;
+        var test = new CheckedTest(
+            title,
+            context?.Description ?? title,
+            ArgumentFormatter.IgnoredParameters(arguments, options)
+        );
         var environment = _environment();
         lock (FileLocks.GetOrAdd(files.Verified, _ => new Lock()))
         {
-            return Compare(snapshot, files, title, owner, environment);
+            return Compare(snapshot, files, test, environment);
         }
     }
 
     private SnapshotOutcome Compare(
         SerializedSnapshot snapshot,
         SnapshotFiles files,
-        string title,
-        string owner,
+        CheckedTest test,
         SnapshotEnvironment environment
     )
     {
+        var title = test.Title;
         var actual = snapshot.Text;
         // Checked before the file: two values (or two letter cases) sharing one snapshot must
         // fail whatever the order of the cases, even when this value matches the file.
-        if (_registry.Record(files.Verified, actual, owner) is { } conflict)
+        if (_registry.Record(files.Verified, actual, test.Owner) is { } conflict)
         {
             var message = string.Equals(
                 conflict.VerifiedPath,
                 files.Verified,
                 StringComparison.Ordinal
             )
-                ? SnapshotMessages.Conflict(title, conflict, actual)
+                ? SnapshotMessages.Conflict(title, conflict, actual, test.IgnoredParameters)
                 : SnapshotMessages.CaseCollision(conflict.VerifiedPath, files.Verified);
             return Failed(SnapshotOutcomeKind.Conflict, files, receivedPath: null, message);
         }
@@ -231,6 +234,13 @@ internal sealed class SnapshotEngine
             throw new SnapshotException(SnapshotMessages.InvalidEncoding(path), exception);
         }
     }
+
+    /// <summary>How messages name the snapshot and the test that checks it.</summary>
+    private sealed record CheckedTest(
+        string Title,
+        string Owner,
+        IReadOnlyList<string> IgnoredParameters
+    );
 
     private sealed record SnapshotFiles(
         string Verified,

@@ -268,7 +268,7 @@ public class FixtureTests(Catalog catalog)
 
 Une seule référence : `FixtureTests.A_shared_fixture_does_not_change_the_snapshot_name.verified.json`.
 
-La règle : tous les arguments de la méthode comptent, sauf un `CancellationToken` ; parmi les arguments de la classe, seules les valeurs simples comptent (texte, nombre, booléen, date, enum, `Guid`, `null`…).
+La règle : tous les arguments de la méthode comptent, sauf un `CancellationToken` et ceux que vous [laissez hors du nom](#laisser-un-argument-hors-du-nom) ; parmi les arguments de la classe, seules les valeurs simples comptent (texte, nombre, booléen, date, enum, `Guid`, `null`…).
 
 ### Comment un argument devient un nom
 
@@ -292,6 +292,68 @@ Carbonite écrit chaque argument avec le même sérialiseur que le snapshot : le
 Les arguments sont reliés par `_`, puis le tout est nettoyé comme tout nom de fichier (voir [Démarrage](demarrage.md#le-nom-et-lemplacement-des-fichiers)) : `[Arguments("fr-FR", 3)]` donne le suffixe `_fr-FR_3`. Les options du snapshot comptent aussi : avec `DontScrubGuids()`, un `Guid` apparaît en clair dans le nom.
 
 Un piège : **deux cas peuvent recevoir le même nom**, par exemple `"a b"` et `"a_b"` une fois nettoyés, ou deux arguments qui ne diffèrent que par un `Guid` ou une date remplacés par un marqueur. Si leurs valeurs diffèrent, le second échoue avec `Snapshot conflict` (voir [Cycle de vie](cycle-de-vie.md#deux-valeurs-pour-un-même-snapshot)). Nommez alors chaque cas : `Snapshot.Match(commande, $"commande-{commande.Numero}")`.
+
+### Laisser un argument hors du nom
+
+Certains arguments ne changent pas la valeur vérifiée : un nombre de tentatives, l'usage d'un cache, plusieurs façons d'écrire la même date. Sans rien faire, chaque cas reçoit quand même son fichier, avec le même contenu. L'attribut `[IgnoreParameters]` laisse un argument hors du nom, et les cas qui ne diffèrent que par lui partagent un seul fichier :
+
+```csharp
+[Test]
+[Arguments("FR", 3)]
+[Arguments("FR", 5)]
+[Arguments("DE", 3)]
+public async Task By_attribute(string country, [IgnoreParameters] int attempts)
+{
+    _ = attempts;
+    await Assert.That(new { country }).MatchesSnapshot();
+}
+```
+
+Deux références au lieu de trois : `IgnoreParametersTests.By_attribute_FR.verified.json` et `…_DE.verified.json`.
+
+L'option `IgnoreParameters` fait la même chose par le nom du paramètre, sans toucher à la signature du test :
+
+| Ce que vous écrivez | Ce qui sort du nom |
+| --- | --- |
+| `[IgnoreParameters] int attempts` | cet argument, pour tous les snapshots du test |
+| `options => options.IgnoreParameters(nameof(attempts))` | cet argument, pour ce snapshot |
+| `options => options.IgnoreParameters()` | tous les arguments de la méthode ; ceux de la classe restent dans le nom |
+| `SnapshotDefaults.Configure(options => options.IgnoreParameters("attempts"))` | le paramètre de ce nom, dans tous les tests (voir [Réglages globaux](valeurs-dynamiques.md#les-réglages-globaux--snapshotdefaultsconfigure)) |
+
+Partager un fichier, c'est affirmer que les cas donnent la même valeur, et Carbonite le vérifie. Si l'un d'eux donne autre chose, il échoue avec `Snapshot conflict`, qui montre les deux valeurs et cite l'argument laissé de côté. Vous pouvez donc tester que plusieurs entrées donnent un seul résultat :
+
+```csharp
+[Test]
+[Arguments("2026-11-27")]
+[Arguments("27/11/2026")]
+[Arguments("27 Nov 2026")]
+public async Task Every_parameter(string text)
+{
+    var date = DateOnly.ParseExact(
+        text,
+        ["yyyy-MM-dd", "dd/MM/yyyy", "dd MMM yyyy"],
+        CultureInfo.InvariantCulture
+    );
+
+    await Assert.That(date).MatchesSnapshot(options => options.IgnoreParameters());
+}
+```
+
+Une seule référence pour les trois formats : `IgnoreParametersTests.Every_parameter.verified.json`.
+
+C'est aussi la solution pour un argument qui change à chaque exécution (la date du jour, un jeton généré), et pour un objet reçu par la méthode, dont tout le contenu entrerait dans le nom.
+
+À savoir :
+
+- L'option et l'attribut existent à partir de la version 0.2.0 de Carbonite.
+- Le nom donné à l'option est exact, casse comprise. Un nom que le test n'a pas est ignoré sans erreur, pour qu'un réglage global convienne à tous les tests : écrivez `nameof(attempts)` plutôt que `"attempts"`, et le compilateur attrape la faute de frappe.
+- Seul le nom du fichier change. Pour retirer une donnée du contenu, utilisez [`IgnoreMember`](valeurs-dynamiques.md#masquer-un-membre--ignoremember-et-scrubmember).
+- Les arguments de la classe restent toujours dans le nom, même avec `IgnoreParameters()`.
+- Sur un test qui a déjà ses références, renommez l'une d'elles avant de lancer les tests, puis supprimez les autres : Carbonite n'efface jamais une référence devenue inutile.
+
+```bash
+git mv __snapshots__/IgnoreParametersTests.By_attribute_FR_3.verified.json __snapshots__/IgnoreParametersTests.By_attribute_FR.verified.json
+```
 
 ## Plusieurs snapshots dans un test
 

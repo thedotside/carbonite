@@ -2,6 +2,8 @@
 
 ## 0.2.0 - Unreleased
 
+- `IgnoreParameters` leaves arguments of a parameterized TUnit test out of the snapshot name, by option (`options.IgnoreParameters("attempts")`, every argument without a name, or a default for the whole run) or by attribute (`[IgnoreParameters] int attempts`). The cases share one snapshot, and `Snapshot conflict` names the ignored arguments when one of them changes the value.
+
 ## 0.1.0 - 2026-11-27
 
 - First version of `TheDotSide.Carbonite` for .NET 10 and .NET 11: `Snapshot.Match(value)` compares any value with a snapshot file stored in `__snapshots__` next to the test.

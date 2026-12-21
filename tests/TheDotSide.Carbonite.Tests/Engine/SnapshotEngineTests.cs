@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using TheDotSide.Carbonite.Engine;
 using TheDotSide.Carbonite.Extensibility;
@@ -238,7 +239,7 @@ public class SnapshotEngineTests
                 source,
                 "FromContext",
                 [],
-                [1, "a"],
+                [new TestArgument(1), new TestArgument("a")],
                 null,
                 "FactureTests.FromContext(1, a)",
                 key => occurrences[key] = occurrences.GetValueOrDefault(key) + 1
@@ -255,6 +256,97 @@ public class SnapshotEngineTests
             .That(second.VerifiedPath)
             .IsEqualTo(harness.Verified("FactureTests.FromContext_1_a.2"));
         await Assert.That(second.Kind).IsEqualTo(SnapshotOutcomeKind.Created);
+    }
+
+    [Test]
+    public async Task Cases_that_ignore_a_parameter_share_the_verified_and_the_received_file()
+    {
+        var attempts = 0;
+        using var harness = new Harness(Case(() => ["FR", ++attempts]));
+        harness.Seed("{\n  \"Total\": 1\n}", "FactureTests.Case_FR");
+
+        var first = harness.Check(
+            new { Total = 1 },
+            configure: o => o.IgnoreParameters("attempts")
+        );
+        var second = harness.Check(
+            new { Total = 1 },
+            configure: o => o.IgnoreParameters("attempts")
+        );
+
+        await Assert.That(first.Kind).IsEqualTo(SnapshotOutcomeKind.Matched);
+        await Assert.That(second.Kind).IsEqualTo(SnapshotOutcomeKind.Matched);
+        await Assert.That(second.VerifiedPath).IsEqualTo(harness.Verified("FactureTests.Case_FR"));
+    }
+
+    [Test]
+    public async Task A_received_file_leaves_the_ignored_parameters_out_too()
+    {
+        using var harness = new Harness(Case(() => ["FR", 3]));
+        harness.Seed("{\n  \"Total\": 1\n}", "FactureTests.Case_FR");
+
+        var outcome = harness.Check(
+            new { Total = 2 },
+            configure: o => o.IgnoreParameters("attempts")
+        );
+
+        await Assert.That(outcome.Kind).IsEqualTo(SnapshotOutcomeKind.Mismatched);
+        await Assert.That(outcome.ReceivedPath).IsEqualTo(harness.Received("FactureTests.Case_FR"));
+        await Assert.That(File.Exists(harness.Received("FactureTests.Case_FR"))).IsTrue();
+    }
+
+    [Test]
+    [Arguments(1, 2)]
+    [Arguments(2, 1)]
+    public async Task Cases_that_share_a_snapshot_and_differ_name_the_ignored_parameters(
+        int firstTotal,
+        int secondTotal
+    )
+    {
+        // The verified file matches one of the two values: the order of the cases changes nothing.
+        var attempts = 0;
+        using var harness = new Harness(Case(() => ["FR", ++attempts]));
+        harness.Seed("{\n  \"Total\": 1\n}", "FactureTests.Case_FR");
+
+        harness.Check(new { Total = firstTotal }, configure: o => o.IgnoreParameters("attempts"));
+        var outcome = harness.Check(
+            new { Total = secondTotal },
+            configure: o => o.IgnoreParameters("attempts")
+        );
+
+        await Assert.That(outcome.Kind).IsEqualTo(SnapshotOutcomeKind.Conflict);
+        var message = outcome.FailureMessage!;
+        await Assert.That(message).Contains("Snapshot conflict: FactureTests.Case_FR");
+        await Assert.That(message).Contains($"-  \"Total\": {firstTotal}");
+        await Assert.That(message).Contains($"+  \"Total\": {secondTotal}");
+        await Assert.That(message).Contains("FactureTests.Case(FR, 1)");
+        await Assert
+            .That(message)
+            .Contains(
+                "IgnoreParameters leaves these arguments out of the name of this snapshot: attempts."
+            );
+        // A name for each case is what the test refused, but a loop still needs one for each value.
+        await Assert.That(message).DoesNotContain("is parameterized");
+        await Assert
+            .That(message)
+            .Contains("If the test calls Snapshot.Match in a loop or from a shared helper");
+    }
+
+    [Test]
+    public async Task A_conflict_without_ignored_parameters_does_not_mention_them()
+    {
+        using var harness = new Harness(Case(() => ["FR", 3]));
+        harness.Check(new { Total = 1 });
+
+        var outcome = harness.Check(new { Total = 2 });
+
+        await Assert.That(outcome.Kind).IsEqualTo(SnapshotOutcomeKind.Conflict);
+        await Assert.That(outcome.FailureMessage!).DoesNotContain("IgnoreParameters");
+        await Assert
+            .That(outcome.FailureMessage!)
+            .Contains(
+                "If the test is parameterized, or calls Snapshot.Match in a loop or from a shared helper"
+            );
     }
 
     [Test]
@@ -317,6 +409,28 @@ public class SnapshotEngineTests
             .That(await File.ReadAllTextAsync(outcome.VerifiedPath))
             .IsEqualTo("{\n  \"Name\": \"a\",\n  \"Secret\": \"{Scrubbed}\"\n}\n");
     }
+
+    // A parameterized test, Case(string country, int attempts), whose next arguments are given.
+    private static FakeProvider Case(Func<object[]> next) =>
+        new(source =>
+        {
+            var arguments = next();
+            return new SnapshotTestContext(
+                source,
+                "Case",
+                [],
+                [
+                    new TestArgument(arguments[0], "country"),
+                    new TestArgument(arguments[1], "attempts"),
+                ],
+                null,
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"FactureTests.Case({arguments[0]}, {arguments[1]})"
+                ),
+                NextOccurrence: null
+            );
+        });
 
     private sealed class FakeProvider(Func<string, SnapshotTestContext> create)
         : ITestContextProvider

@@ -6,9 +6,6 @@ namespace TheDotSide.Carbonite.Engine;
 /// <summary>Failure messages: what happened, where the files are, and what to do next.</summary>
 internal static class SnapshotMessages
 {
-    private const string NameEachValue =
-        "If the test is parameterized, or calls Snapshot.Match in a loop or from a shared helper, give each value its own name, for example Snapshot.Match(value, $\"case-{id}\").";
-
     private const string AcceptInstructions =
         "If the new value is correct, accept it, then review the change in your pull request:\n"
         + "  - replace the verified file with the received file, or\n"
@@ -77,7 +74,12 @@ internal static class SnapshotMessages
         + $"The verified snapshot is {otherVerifiedPath}, but the value is now {(isText ? "a string, stored as text" : "an object, stored as JSON")} in {Path.GetFileName(verifiedPath)}.\n"
         + $"If this change is intended, delete {otherVerifiedPath}, or run the tests again with SNAPSHOT_UPDATE=1 to replace it.";
 
-    internal static string Conflict(string title, RegistryEntry conflict, string actual) =>
+    internal static string Conflict(
+        string title,
+        RegistryEntry conflict,
+        string actual,
+        IReadOnlyList<string> ignoredParameters
+    ) =>
         $"Snapshot conflict: {title}\n\n"
         + $"This snapshot was already checked earlier in this run with a different value (the first one by {conflict.Owner}). One snapshot file cannot hold both, and SNAPSHOT_UPDATE cannot choose between them.\n\n"
         + LineDiff.Unified(
@@ -87,7 +89,13 @@ internal static class SnapshotMessages
             actualLabel: "this value"
         )
         + "\n\n"
-        + NameEachValue
+        + (
+            ignoredParameters.Count == 0
+                ? "If the test is parameterized, or calls "
+                : $"IgnoreParameters leaves these arguments out of the name of this snapshot: {string.Join(", ", ignoredParameters)}. If one of them changes the value, stop ignoring it: each case gets its own snapshot again.\n\n"
+                    + "If the test calls "
+        )
+        + "Snapshot.Match in a loop or from a shared helper, give each value its own name, for example Snapshot.Match(value, $\"case-{id}\")."
         + " Otherwise the value is not deterministic: hide what changes with options.IgnoreMember or options.ScrubMember.";
 
     internal static string CaseCollision(string firstPath, string path) =>

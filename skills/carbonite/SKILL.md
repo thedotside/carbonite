@@ -68,7 +68,7 @@ public class OrderSnapshotTests
 Names:
 
 - The file is `__snapshots__/<File>.<Test>[_<case>][.<name>][.<n>].verified.json`, next to the test file.
-- TUnit names each case after its arguments (`OrderSnapshotTests.An_order_per_country_FR`), numbers further snapshots of one test, and keeps the name of the test in a helper method that the test calls.
+- TUnit names each case after its arguments (`OrderSnapshotTests.An_order_per_country_FR`), numbers further snapshots of one test, and keeps the name of the test in a helper method that the test calls. An argument that does not change the value can stay out of the name, with `[IgnoreParameters]` on the parameter: see [options](references/options.md).
 - xUnit, NUnit and MSTest: Carbonite only sees the file and the method that call `Snapshot.Match`. Give each case of a parameterized test, each loop turn and each further snapshot of one test its own name, `Snapshot.Match(value, $"case-{id}")`, or the run fails with `Snapshot conflict`. Call `Snapshot.Match` in the test itself: inside a helper method, the snapshot takes the name of the helper and goes next to the helper's file.
 
 ## Create the snapshots

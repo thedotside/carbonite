@@ -46,6 +46,34 @@ public class SnapshotDefaultsStoreTests
     }
 
     [Test]
+    public async Task Ignored_parameters_of_a_call_add_to_the_defaults()
+    {
+        var store = new SnapshotDefaultsStore();
+        store.Configure(options => options.IgnoreParameters("attempts"));
+
+        var call = store.CreateOptions().IgnoreParameters("cached");
+        var everything = store.CreateOptions().IgnoreParameters();
+        var next = store.CreateOptions();
+
+        await Assert.That(call.IgnoresParameter("attempts")).IsTrue();
+        await Assert.That(call.IgnoresParameter("cached")).IsTrue();
+        await Assert.That(everything.IgnoresParameter("country")).IsTrue();
+        await Assert.That(next.IgnoresParameter("attempts")).IsTrue();
+        await Assert.That(next.IgnoresParameter("cached")).IsFalse();
+        await Assert.That(next.IgnoresParameter("country")).IsFalse();
+    }
+
+    [Test]
+    public async Task A_default_can_ignore_every_parameter()
+    {
+        var store = new SnapshotDefaultsStore();
+        store.Configure(options => options.IgnoreParameters());
+
+        await Assert.That(store.CreateOptions().IgnoresParameter("country")).IsTrue();
+        await Assert.That(store.CreateOptions().IgnoresParameter(null)).IsTrue();
+    }
+
+    [Test]
     public async Task A_failing_configuration_leaves_the_defaults_unchanged()
     {
         var store = new SnapshotDefaultsStore();

@@ -90,6 +90,12 @@ Construisez le nom avec des valeurs stables : du texte, des entiers. Pour un nom
 Snapshot.Match(resultat, string.Create(CultureInfo.InvariantCulture, $"prix-{prix}"));
 ```
 
+### Quand tous les cas donnent la même valeur
+
+Ne passez pas de nom : les cas partagent alors un seul fichier. Si l'un d'eux donne une autre valeur, il échoue avec `Snapshot conflict`.
+
+L'option `IgnoreParameters` et l'attribut `[IgnoreParameters]`, prévus pour [TUnit](tunit.md#laisser-un-argument-hors-du-nom), ne changent rien ici : les arguments n'entrent jamais dans le nom en mode générique.
+
 ## Si vous oubliez le nom
 
 Sans nom, les deux cas visent le même fichier : `FactureTests.Le_total_suit_la_quantite.verified.json`. Le premier cas vérifié crée ou compare la référence. Le second échoue, quel que soit l'ordre et même si sa valeur correspond au fichier, avec un message qui montre les deux valeurs :

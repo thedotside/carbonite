@@ -296,6 +296,7 @@ Chaque méthode renvoie les mêmes options : vous pouvez les enchaîner.
 | `Scrub(motif, remplacement)` | Applique une expression régulière au texte final. |
 | `DontScrubGuids()` | Écrit les `Guid` tels quels. |
 | `DontScrubDates()` | Écrit les `DateTime` et `DateTimeOffset` tels quels. |
+| `IgnoreParameters("nom")`, `IgnoreParameters()` | Laisse un argument du test, ou tous, hors du **nom du fichier** ; le contenu ne change pas. Avec TUnit seulement : voir [TUnit](tunit.md#laisser-un-argument-hors-du-nom). |
 
 ---
 

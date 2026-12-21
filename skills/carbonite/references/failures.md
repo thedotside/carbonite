@@ -28,9 +28,10 @@ The value was a string or XML, stored as `.verified.txt`, and is now an object, 
 - a parameterized test without names, with xUnit, NUnit or MSTest;
 - `Snapshot.Match` in a loop or in a shared helper, without names;
 - two TUnit cases whose arguments give the same name (`"a b"` and `"a_b"`, or a difference only in a Guid or a date);
+- TUnit cases that share a file because `IgnoreParameters` leaves an argument out of its name; the message names that argument;
 - a value that is not deterministic, for example in a `[Repeat]` test.
 
-Fix: name each value, `Snapshot.Match(value, $"case-{id}")`, or hide what changes.
+Fix: name each value, `Snapshot.Match(value, $"case-{id}")`, or hide what changes. When the message names an argument that `IgnoreParameters` leaves out, the test states that this argument does not change the value: either the diff shows a bug in the code, or the statement is wrong and the argument must go back in the name.
 
 ### Snapshot name conflict
 

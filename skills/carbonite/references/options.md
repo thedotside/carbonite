@@ -11,6 +11,7 @@ Pass them as the last argument: `Snapshot.Match(value, options => …)`, `Snapsh
 | `ScrubMember("Token")`, `ScrubMember<Invoice>(x => x.Token)` | Keeps the member and writes `"{Scrubbed}"` instead of its value. |
 | `Scrub(@"INV-\d{4}-\d{4}", "INV-XXXX-XXXX")` | Replaces every match of a .NET regular expression in the final snapshot text. `$1` refers to the first group. |
 | `DontScrubGuids()`, `DontScrubDates()` | Writes `Guid`, `DateTime` and `DateTimeOffset` values as they are, instead of `Guid_1`, `DateTime_1`… |
+| `IgnoreParameters("attempts")`, `IgnoreParameters()` | With TUnit only: leaves one argument of the test, or every argument, out of the file name. The content does not change. See [TUnit](#tunit). |
 
 ```csharp
 using TheDotSide.Carbonite;
@@ -77,7 +78,7 @@ In a test project that builds as a class library (usually xUnit, NUnit or MSTest
 `__snapshots__/<File>.<Test>[_<case>][.<name>][.<n>].verified.json`, next to the test file (`.verified.txt` for a string).
 
 - `<File>.<Test>`: the file and the method that call `Snapshot.Match`. A lambda or an `async` method inside the test keeps the name of the test. A helper method keeps it with TUnit only: with the core package alone, the snapshot takes the name of the helper and goes next to the helper's file.
-- `_<case>`: the arguments of a parameterized test, with TUnit only. `[Arguments("fr-FR", 3)]` gives `_fr-FR_3`.
+- `_<case>`: the arguments of a parameterized test, with TUnit only. `[Arguments("fr-FR", 3)]` gives `_fr-FR_3`. `IgnoreParameters` leaves arguments out.
 - `.<name>`: the name given to `Snapshot.Match(value, "after-payment")` or `MatchesSnapshot("after-payment")`.
 - `.<n>`: the number of a further snapshot with the same name in the same test, with TUnit only (`.2`, `.3`…).
 
@@ -89,6 +90,8 @@ Renaming a test leaves the old file in place: Carbonite never deletes an orphane
 
 - Each case of a parameterized test gets its own file, named after its arguments: method arguments, data sources and simple class arguments count, shared fixtures do not. Arguments are written like snapshot values: `9.99m` gives `9.99`, `Guid.NewGuid()` gives `Guid_1`, a record gives its content (`X_1_Y_2`), a `CancellationToken` gives nothing.
 - Two cases can end up with the same name: `"a b"` and `"a_b"`, or arguments that differ only by a Guid or a date. Name each value then: `Snapshot.Match(order, $"order-{order.Number}")`.
+- An argument that does not change the value (a number of attempts, another way to write the same input) can stay out of the name: `[IgnoreParameters]` on the parameter, or `options => options.IgnoreParameters(nameof(attempts))`. The cases then share one file and must give the same value: a case that differs fails with `Snapshot conflict`. Never ignore an argument to silence a failure: when it changes the value, each case needs its own snapshot. The attribute and the option need Carbonite 0.2.0 or later, and do nothing with the core package alone.
+- When a test starts to ignore an argument, its old files stay in place: `git mv` one of them to the shared name before running the tests, and `git rm` the others.
 - `[Retry]` and `[Repeat]` check the same files on every attempt.
 - `MatchesSnapshot()` is an ordinary TUnit assertion: `Assert.Multiple()` collects every mismatch instead of stopping at the first one, and a `Task` is awaited first.
 - To update only some tests, filter them: `SNAPSHOT_UPDATE=1 dotnet test --treenode-filter "/*/*/CartSnapshotTests/*"`.
@@ -118,6 +121,28 @@ public class CartSnapshotTests
 
     [Test]
     public async Task A_cart_loaded_asynchronously() => await Assert.That(LoadCartAsync()).MatchesSnapshot();
+}
+```
+
+Several inputs, one expected value: a single file, `DeliveryDateSnapshotTests.Every_format_gives_the_same_date.verified.json`.
+
+```csharp
+using System.Globalization;
+using TheDotSide.Carbonite;
+using TheDotSide.Carbonite.TUnit;
+
+namespace Shop.Tests;
+
+public class DeliveryDateSnapshotTests
+{
+    private static DateOnly Parse(string text) =>
+        DateOnly.ParseExact(text, ["yyyy-MM-dd", "dd/MM/yyyy"], CultureInfo.InvariantCulture);
+
+    [Test]
+    [Arguments("2026-11-27")]
+    [Arguments("27/11/2026")]
+    public async Task Every_format_gives_the_same_date([IgnoreParameters] string text) =>
+        await Assert.That(Parse(text)).MatchesSnapshot();
 }
 ```
 
