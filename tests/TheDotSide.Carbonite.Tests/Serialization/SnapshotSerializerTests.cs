@@ -435,6 +435,25 @@ public class SnapshotSerializerTests
     }
 
     [Test]
+    [Arguments("a\uD83Db", @"\uD83D on line 1")]
+    [Arguments("\uDE00", @"\uDE00 on line 1")]
+    [Arguments("one\r\ntwo\r\nthree \uD83D", @"\uD83D on line 3")]
+    public async Task Explains_a_text_with_half_of_a_character(string text, string location)
+    {
+        // "😀".Substring(0, 1), for example: UTF-8 cannot store it.
+        var exception = Assert.Throws<SnapshotException>(() =>
+            SnapshotSerializer.Serialize(text, new SnapshotOptions())
+        );
+
+        await Assert.That(exception.Message).Contains(location);
+        await Assert.That(exception.Message).Contains("Snapshot.Match(new { Text = text })");
+        await Assert.That(Json(new { Text = text })).Contains(@"\u");
+        await Assert
+            .That(SnapshotSerializer.Serialize("a😀b", new SnapshotOptions()).Text)
+            .IsEqualTo("a😀b");
+    }
+
+    [Test]
     public async Task Rejects_structures_deeper_than_64_levels()
     {
         var chain = new Chain();

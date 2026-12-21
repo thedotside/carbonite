@@ -71,7 +71,9 @@ Carbonite s'en charge, sans configuration :
    [assembly: AssemblyMetadata("TheDotSide.Carbonite.ProjectDirectory", "/src/facturation/tests/Facturation.Tests")]
    ```
 
-2. À l'exécution, quand un chemin n'existe pas, Carbonite le cherche sous ce dossier et sous ses dossiers parents, en essayant d'abord la fin de chemin la plus longue. `/_/tests/Facturation.Tests/FactureTests.cs` redevient ainsi `/src/facturation/tests/Facturation.Tests/FactureTests.cs`.
+2. À l'exécution, quand un chemin n'existe pas, Carbonite cherche ce qui suit `/_/` à partir de la racine du dépôt (le dossier parent le plus proche qui contient `.git`), puis à partir du dossier du projet et de ses autres parents. `/_/tests/Facturation.Tests/FactureTests.cs` redevient ainsi `/src/facturation/tests/Facturation.Tests/FactureTests.cs`. Le chemin complet doit correspondre : sinon, le test échoue avec le message ci-dessous plutôt que de prendre un autre fichier du même nom, avec les snapshots d'une autre classe.
+
+Avec un [`PathMap`](https://learn.microsoft.com/dotnet/csharp/language-reference/compiler-options/advanced#pathmap) écrit dans votre projet, Carbonite ne connaît pas la racine : il prend le fichier qui correspond à la plus longue fin du chemin.
 
 Deux conditions :
 

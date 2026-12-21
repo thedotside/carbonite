@@ -85,6 +85,56 @@ public class SnapshotEngineTests
     }
 
     [Test]
+    public async Task Shows_the_diff_even_when_the_received_file_cannot_be_written()
+    {
+        // For example sources mounted read-only in a CI container.
+        using var harness = new Harness();
+        harness.Seed("{\n  \"Total\": 1\n}");
+        Directory.CreateDirectory(harness.Received());
+
+        var outcome = harness.Check(new { Total = 2 });
+
+        await Assert.That(outcome.Kind).IsEqualTo(SnapshotOutcomeKind.Mismatched);
+        var message = outcome.FailureMessage!;
+        await Assert.That(message).Contains("-  \"Total\": 1");
+        await Assert.That(message).Contains("+  \"Total\": 2");
+        await Assert.That(message).Contains($"Note: Carbonite cannot write {harness.Received()}: ");
+        await Assert.That(message).Contains("Received: not written\n");
+        await Assert.That(message).Contains("SNAPSHOT_UPDATE=1 dotnet test");
+    }
+
+    [Test]
+    public async Task Explains_a_missing_snapshot_even_when_the_received_file_cannot_be_written()
+    {
+        using var harness = new Harness { Environment = new SnapshotEnvironment(true, false) };
+        Directory.CreateDirectory(harness.Received());
+
+        var outcome = harness.Check(new { Total = 1 });
+
+        await Assert
+            .That(outcome.Kind)
+            .IsEqualTo(SnapshotOutcomeKind.MissingOnContinuousIntegration);
+        await Assert.That(outcome.FailureMessage!).Contains("then commit it");
+        await Assert
+            .That(outcome.FailureMessage!)
+            .Contains($"Carbonite cannot write {harness.Received()}: ");
+        await Assert.That(outcome.FailureMessage!).DoesNotContain("was written to");
+    }
+
+    [Test]
+    public async Task A_received_file_that_cannot_be_deleted_does_not_fail_a_test_that_passes()
+    {
+        // For example a diff tool that still shows it, on Windows.
+        using var harness = new Harness();
+        harness.Seed("{\n  \"Total\": 1\n}");
+        Directory.CreateDirectory(harness.Received());
+
+        var outcome = harness.Check(new { Total = 1 });
+
+        await Assert.That(outcome.Kind).IsEqualTo(SnapshotOutcomeKind.Matched);
+    }
+
+    [Test]
     public async Task Updates_the_snapshot_when_asked_on_a_developer_machine()
     {
         using var harness = new Harness();

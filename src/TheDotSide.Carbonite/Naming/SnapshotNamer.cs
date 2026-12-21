@@ -63,7 +63,9 @@ internal static class SnapshotNamer
     /// </summary>
     internal static string Sanitize(string segment)
     {
-        var decomposed = segment.Normalize(NormalizationForm.FormD);
+        // Half of an emoji cannot be normalized: EnumerateRunes replaces it with a symbol.
+        var characters = string.Concat(segment.EnumerateRunes());
+        var decomposed = characters.Normalize(NormalizationForm.FormD);
         var builder = new StringBuilder(decomposed.Length);
         foreach (var character in decomposed)
         {

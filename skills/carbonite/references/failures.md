@@ -68,6 +68,22 @@ Snapshot a part of it, `.Take(100)`, or a summary such as `new { Count = lines.C
 
 An editor or a tool saved the verified file in another encoding. Restore it with `git restore <file>`, or delete it so that the next run on a developer machine creates it again, then review it.
 
+### Carbonite cannot read
+
+The tests may not read the verified file (often a file that a container created as `root`), or on Windows another program keeps it open. The end of the first line gives the reason of the system. Make the file readable or close that program.
+
+### Carbonite cannot write
+
+The `__snapshots__` folder is read-only for the tests (sources mounted read-only in a container), the disk is full, or on Windows another program keeps the file open. The end of the first line gives the reason of the system. Make the folder writable or close that program. After `Snapshot mismatch`, only the received file is missing: the diff in the message is complete, so decide from it.
+
+### Carbonite cannot delete
+
+Another program keeps the old file of a snapshot that changed format (`.verified.txt` became `.verified.json`, or the reverse). The new file is already written: close that program, then delete the old one with `git rm`.
+
+### Carbonite cannot store this text
+
+The string contains half of a surrogate pair, often an emoji cut in two by a truncation. This is usually a bug of the tested code: report it, and cut the text between whole characters. If the value is intended, snapshot an object, `Snapshot.Match(new { Text = text })`: JSON escapes it.
+
 ### The snapshot name has no letter or digit
 
 An explicit name became empty once cleaned. Use a name such as `"after-payment"`.
