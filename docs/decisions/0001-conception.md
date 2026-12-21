@@ -138,7 +138,18 @@ absente laisse aussi la valeur dans un fichier `.received`.
 
 La comparaison ignore le BOM UTF-8, les fins de ligne (`\r\n` = `\n`) et les sauts de ligne finaux.
 Les fichiers sont écrits en UTF-8 sans BOM, avec `\n` et un saut de ligne final, par écriture
-atomique (fichier temporaire puis renommage).
+atomique (fichier temporaire puis renommage). Une chaîne qui contient une demi-paire Unicode isolée
+est refusée avec une explication, car l'UTF-8 ne peut pas l'écrire ; dans un nom, elle devient `_`
+comme tout autre symbole. Une référence créée mais impossible à remplir (disque plein) est supprimée :
+vide, elle passerait pour celle d'un autre test. Le fichier temporaire s'appelle
+`.carbonite-<guid>.received.tmp`, pour que le `.gitignore` des fichiers reçus le couvre si un arrêt
+brutal le laisse sur le disque.
+
+Sous Windows, un fichier ouvert par un autre programme (les mêmes tests sur l'autre framework, un
+antivirus) ne se lit pas, ne se remplace pas et ne s'efface pas : l'opération est retentée toutes les
+25 ms pendant une seconde, puis l'erreur dit quel fichier est en cause et quoi faire. Un `.received`
+impossible à écrire (sources en lecture seule) ne cache jamais le diff, et un `.received` impossible à
+effacer ne fait pas échouer un test vert.
 
 Le message d'échec contient un diff unifié lisible (contexte de trois lignes, tronqué au-delà d'une
 limite), les deux chemins, et les deux façons d'accepter : renommer `.received` en `.verified`, ou

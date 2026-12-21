@@ -23,6 +23,7 @@ internal static class SnapshotMessages
         string actual,
         string verifiedPath,
         string receivedPath,
+        string? receivedError,
         bool updateIgnoredOnContinuousIntegration
     )
     {
@@ -46,11 +47,16 @@ internal static class SnapshotMessages
             );
         }
 
+        if (receivedError is not null)
+        {
+            message.Append("Note: ").Append(receivedError).Append("\n\n");
+        }
+
         return message
             .Append("Verified: ")
             .Append(verifiedPath)
             .Append("\nReceived: ")
-            .Append(receivedPath)
+            .Append(receivedError is null ? receivedPath : "not written")
             .Append("\n\n")
             .Append(AcceptInstructions)
             .ToString();
@@ -59,13 +65,14 @@ internal static class SnapshotMessages
     internal static string MissingOnContinuousIntegration(
         string title,
         string verifiedPath,
-        string receivedPath
+        string receivedPath,
+        string? receivedError
     ) =>
         $"Snapshot missing: {title}\n\n"
         + $"There is no verified snapshot at {verifiedPath}.\n"
         + "On continuous integration, Carbonite never creates snapshots: a missing snapshot usually means that it was not committed.\n"
         + "Run the tests on your machine, review the new file in __snapshots__, then commit it.\n\n"
-        + $"The received value was written to {receivedPath}.";
+        + (receivedError ?? $"The received value was written to {receivedPath}.");
 
     internal static string FormatChanged(
         string title,
@@ -97,6 +104,18 @@ internal static class SnapshotMessages
 
     internal static string InvalidEncoding(string path) =>
         $"The snapshot file {path} is not valid UTF-8. Save it as UTF-8, or delete it so that Carbonite creates it again.";
+
+    internal static string CannotRead(string path, string reason) =>
+        $"Carbonite cannot read {path}: {reason}\n"
+        + "Make the file readable for the tests, or close the program that uses it, then run the tests again.";
+
+    internal static string CannotDelete(string path, string reason) =>
+        $"Carbonite cannot delete {path}: {reason}\n"
+        + "The new snapshot replaces this file: close the program that uses it, then delete it yourself.";
+
+    internal static string CannotWrite(string path, string reason) =>
+        $"Carbonite cannot write {path}: {reason}\n"
+        + "Make its folder writable for the tests, or close the program that uses the file, then run the tests again.";
 
     internal static string Created(string path) =>
         $"Carbonite created the snapshot {path}. Review it before committing it.";

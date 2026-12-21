@@ -3,6 +3,11 @@
 ## 0.2.0 - Unreleased
 
 - Deterministic builds never take another file with the same name for the test file: a linked test (`<Compile Include="../Shared/BarTests.cs" />`) was checked against the snapshots of a `BarTests.cs` in the project directory. The search starts at the root of the repository.
+- A read-only folder no longer hides the diff: the failure message is complete and says that the received file was not written. A snapshot that cannot be read, written or deleted gives an explicit error, and a received file that cannot be deleted no longer fails a test that passes.
+- A full disk no longer leaves an empty snapshot behind a misleading `Snapshot mismatch`.
+- On Windows, a file held for a moment by another program (the same tests on another framework, an antivirus) is tried again for one second instead of failing with a raw I/O error.
+- A string with half of a character, such as an emoji cut in two, gives an explicit error instead of `EncoderFallbackException`, and no longer breaks the name of a snapshot when it is an argument of the test.
+- The temporary files that a killed run leaves in `__snapshots__` match `*.received.*`, so the recommended `.gitignore` covers them.
 
 ## 0.1.0 - 2026-11-27
 

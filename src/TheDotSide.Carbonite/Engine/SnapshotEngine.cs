@@ -148,7 +148,6 @@ internal sealed class SnapshotEngine
 
             if (environment.IsContinuousIntegration)
             {
-                SnapshotFile.WriteAtomic(files.Received, actual);
                 return Failed(
                     SnapshotOutcomeKind.MissingOnContinuousIntegration,
                     files,
@@ -156,7 +155,8 @@ internal sealed class SnapshotEngine
                     SnapshotMessages.MissingOnContinuousIntegration(
                         title,
                         files.Verified,
-                        files.Received
+                        files.Received,
+                        WriteReceived(files, actual)
                     )
                 );
             }
@@ -183,7 +183,6 @@ internal sealed class SnapshotEngine
             return Write(files, actual, SnapshotOutcomeKind.Updated);
         }
 
-        SnapshotFile.WriteAtomic(files.Received, actual);
         return Failed(
             SnapshotOutcomeKind.Mismatched,
             files,
@@ -194,6 +193,7 @@ internal sealed class SnapshotEngine
                 actual,
                 files.Verified,
                 files.Received,
+                WriteReceived(files, actual),
                 environment.UpdateRequested && environment.IsContinuousIntegration
             )
         );
@@ -214,10 +214,25 @@ internal sealed class SnapshotEngine
         string message
     ) => new(kind, files.Verified, receivedPath, message);
 
+    // Returns the reason when the file cannot be written: a read-only checkout must not hide the diff.
+    private static string? WriteReceived(SnapshotFiles files, string actual)
+    {
+        try
+        {
+            SnapshotFile.WriteAtomic(files.Received, actual);
+            return null;
+        }
+        catch (SnapshotException exception)
+        {
+            return exception.Message;
+        }
+    }
+
+    // A received file that a diff tool keeps open must not fail a test that passes.
     private static void DeleteReceived(SnapshotFiles files)
     {
-        SnapshotFile.DeleteIfExists(files.Received);
-        SnapshotFile.DeleteIfExists(files.OtherReceived);
+        SnapshotFile.DeleteQuietly(files.Received);
+        SnapshotFile.DeleteQuietly(files.OtherReceived);
     }
 
     private static string? Read(string path)

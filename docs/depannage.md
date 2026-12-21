@@ -169,6 +169,49 @@ The snapshot file /src/carbonite/samples/Sample.Facturation.Tests/__snapshots__/
 
 **Correction.** Enregistrez le fichier en UTF-8, ou supprimez-le : le prochain passage sur votre poste le recrée. Relisez-le avant de le committer.
 
+### Carbonite cannot read
+
+```text
+Carbonite cannot read /src/facturation/tests/Facturation.Tests/__snapshots__/FactureTests.Une_facture_complete.verified.json: Access to the path '/src/facturation/tests/Facturation.Tests/__snapshots__/FactureTests.Une_facture_complete.verified.json' is denied.
+Make the file readable for the tests, or close the program that uses it, then run the tests again.
+```
+
+**Cause.** Les tests n'ont pas le droit de lire la référence, par exemple parce qu'un conteneur l'a créée avec le compte `root`, ou un autre programme la garde ouverte sous Windows pendant plus d'une seconde. La fin de la première ligne donne la raison du système.
+
+**Correction.** Rendez le fichier lisible, ou fermez ce programme.
+
+### Carbonite cannot write
+
+```text
+Carbonite cannot write /src/facturation/tests/Facturation.Tests/__snapshots__/FactureTests.Une_facture_complete.received.json: Access to the path '/src/facturation/tests/Facturation.Tests/__snapshots__/FactureTests.Une_facture_complete.received.json' is denied.
+Make its folder writable for the tests, or close the program that uses the file, then run the tests again.
+```
+
+**Cause.** Le dossier `__snapshots__` est en lecture seule pour les tests (par exemple des sources montées en lecture seule dans un conteneur), le disque est plein, ou un autre programme garde le fichier ouvert sous Windows pendant plus d'une seconde. La fin de la première ligne donne la raison du système. Carbonite ne laisse jamais une référence vide ou incomplète derrière cette erreur.
+
+**Correction.** Rendez le dossier accessible en écriture, ou fermez ce programme. Quand le message suit un `Snapshot mismatch`, seul le fichier reçu manque : le diff du message reste complet.
+
+### Carbonite cannot delete
+
+```text
+Carbonite cannot delete /src/facturation/tests/Facturation.Tests/__snapshots__/FactureTests.Une_facture_complete.verified.txt: The process cannot access the file '/src/facturation/tests/Facturation.Tests/__snapshots__/FactureTests.Une_facture_complete.verified.txt' because it is being used by another process.
+The new snapshot replaces this file: close the program that uses it, then delete it yourself.
+```
+
+**Cause.** Avec `SNAPSHOT_UPDATE=1`, une valeur qui était une chaîne est devenue un objet, ou l'inverse. Carbonite a écrit la nouvelle référence, mais un autre programme garde l'ancienne ouverte.
+
+**Correction.** Fermez ce programme et supprimez l'ancien fichier. La nouvelle référence est déjà en place.
+
+### Carbonite cannot store this text
+
+```text
+Carbonite cannot store this text: it contains half of a character (\uD83D on line 1), for example an emoji cut in two by Substring. Keep the character whole, or snapshot an object, which escapes it: Snapshot.Match(new { Text = text }).
+```
+
+**Cause.** En .NET, un emoji occupe deux `char`. Le texte en contient un seul, souvent parce qu'une troncature a coupé au milieu. Les snapshots sont en UTF-8, qui ne peut pas écrire cette moitié.
+
+**Correction.** C'est souvent un vrai défaut du code testé : coupez le texte entre deux caractères complets, par exemple avec `StringInfo`. Si cette valeur est voulue, vérifiez un objet, `Snapshot.Match(new { Text = texte })` : le JSON l'écrit sous la forme `\ud83d`.
+
 ### The snapshot name has no letter or digit
 
 ```text

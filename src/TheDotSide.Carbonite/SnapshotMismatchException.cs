@@ -21,6 +21,9 @@ public sealed class SnapshotMismatchException : SnapshotException
     /// <summary>The reference file, committed with the tests.</summary>
     public string VerifiedFilePath { get; }
 
-    /// <summary>The new value, written next to the reference so that it can be reviewed or accepted.</summary>
+    /// <summary>
+    /// The new value, written next to the reference so that it can be reviewed or accepted. The
+    /// file does not exist when its folder is read-only: the message then says so.
+    /// </summary>
     public string ReceivedFilePath { get; }
 }

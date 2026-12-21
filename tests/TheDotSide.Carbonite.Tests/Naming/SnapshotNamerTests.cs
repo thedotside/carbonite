@@ -23,6 +23,7 @@ public class SnapshotNamerTests
     [Arguments("Ça marche !", "Ca_marche")]
     [Arguments("v1.2-beta", "v1.2-beta")]
     [Arguments("emoji 😀 here", "emoji_here")]
+    [Arguments("half\uD83D of an emoji", "half_of_an_emoji")]
     public async Task Sanitize_keeps_shell_safe_ascii(string segment, string expected)
     {
         await Assert.That(SnapshotNamer.Sanitize(segment)).IsEqualTo(expected);
